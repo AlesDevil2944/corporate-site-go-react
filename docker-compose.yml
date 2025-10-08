@@ -1,0 +1,52 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgres://user:password@db:5432/webapp?sslmode=disable
+      - ADMIN_API_KEY=SUPER_SECRET_KEY
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - webapp-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - webapp-network
+
+  db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: webapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d webapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - webapp-network
+
+volumes:
+  postgres_data:
+
+networks:
+  webapp-network:
+    driver: bridge
